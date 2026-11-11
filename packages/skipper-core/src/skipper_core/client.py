@@ -20,6 +20,7 @@ class TestEntry:
     test_id: str
     disabled_until: datetime | None  # None = no date → test is enabled
     notes: str = ""
+    row: int = 0  # 0-based sheet row index (header is row 0)
 
 
 @dataclasses.dataclass
@@ -120,7 +121,9 @@ class SheetsClient:
             if notes_idx >= 0 and notes_idx < len(row):
                 notes = str(row[notes_idx])
 
-            entries.append(TestEntry(test_id=test_id, disabled_until=disabled_until, notes=notes))
+            entries.append(
+                TestEntry(test_id=test_id, disabled_until=disabled_until, notes=notes, row=i + 1)
+            )
 
         logf("fetched %d entries from sheet %r", len(entries), sheet_name)
         return SheetFetchResult(

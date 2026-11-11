@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from .client import SheetsClient, _index_of
+from .client import SheetsClient, TestEntry, _index_of
 from .config import SkipperConfig
 from .logger import logf, warn
 from .testid import normalize_test_id
@@ -51,23 +51,7 @@ class SheetsWriter:
 
         existing_map = {normalize_test_id(e.test_id): e.test_id for e in primary.entries}
 
-        # Collect row indices (0-based, after header) to delete.
-        rows_to_delete: list[int] = []
-        for i, entry in enumerate(primary.entries):
-            nid = normalize_test_id(entry.test_id)
-            sep = nid.find(" > ")
-            if sep < 0:
-                # Malformed row — clean it up unconditionally.
-                rows_to_delete.append(i + 1)
-                continue
-            file = nid[:sep]
-            owned = file in owned_files
-            if not owned and "/" not in file:
-                owned = file in owned_bases
-            if not owned:
-                continue
-            if nid not in discovered_set:
-                rows_to_delete.append(i + 1)
+        rows_to_delete = _stale_rows(primary.entries, owned_files, owned_bases, discovered_set)
 
         # Delete in descending order to avoid index shifting.
         allow_deletes = os.environ.get("SKIPPER_SYNC_ALLOW_DELETE", "false").lower() == "true"
@@ -115,3 +99,30 @@ class SheetsWriter:
                 body={"values": values},
             ).execute()
             logf("appended %d new test IDs to spreadsheet", len(to_add))
+
+
+def _stale_rows(
+    entries: list[TestEntry],
+    owned_files: set[str],
+    owned_bases: set[str],
+    discovered_set: set[str],
+) -> list[int]:
+    """Sheet row indices (0-based; row 0 is the header) to delete.
+
+    Uses each entry's real row index, since blank rows are skipped on fetch.
+    """
+    rows: list[int] = []
+    for entry in entries:
+        nid = normalize_test_id(entry.test_id)
+        sep = nid.find(" > ")
+        if sep < 0:
+            # Malformed row — clean it up unconditionally.
+            rows.append(entry.row)
+            continue
+        file = nid[:sep]
+        owned = file in owned_files
+        if not owned and "/" not in file:
+            owned = file in owned_bases
+        if owned and nid not in discovered_set:
+            rows.append(entry.row)
+    return rows
