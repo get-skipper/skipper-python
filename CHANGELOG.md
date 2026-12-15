@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] – 2026-12-15
+
+### Added
+
+- **`SKIPPER_ACCESS_TOKEN`**: a pre-issued OAuth access token (e.g. from GitHub OIDC +
+  Workload Identity Federation) replaces the service-account key, so CI needs no stored
+  credential. The pytest plugin accepts it without `GOOGLE_CREDS_B64`. See the README (#16).
+
 ## [1.2.3] – 2026-12-15
 
 ### Security

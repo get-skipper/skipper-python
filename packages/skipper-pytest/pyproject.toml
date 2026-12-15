@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "skipper-pytest"
-version = "1.2.3"
+version = "1.3.0"
 description = "pytest plugin for Skipper test-gating via Google Spreadsheet"
 readme = "README.md"
 license = { text = "MIT" }

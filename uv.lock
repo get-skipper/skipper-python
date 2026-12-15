@@ -855,7 +855,7 @@ wheels = [
 
 [[package]]
 name = "skipper-core"
-version = "1.2.3"
+version = "1.3.0"
 source = { editable = "packages/skipper-core" }
 dependencies = [
     { name = "google-api-python-client" },
@@ -870,7 +870,7 @@ requires-dist = [
 
 [[package]]
 name = "skipper-playwright"
-version = "1.2.3"
+version = "1.3.0"
 source = { editable = "packages/skipper-playwright" }
 dependencies = [
     { name = "pytest" },
@@ -885,7 +885,7 @@ requires-dist = [
 
 [[package]]
 name = "skipper-pytest"
-version = "1.2.3"
+version = "1.3.0"
 source = { editable = "packages/skipper-pytest" }
 dependencies = [
     { name = "pytest" },
@@ -900,7 +900,7 @@ requires-dist = [
 
 [[package]]
 name = "skipper-unittest"
-version = "1.2.3"
+version = "1.3.0"
 source = { editable = "packages/skipper-unittest" }
 dependencies = [
     { name = "skipper-core" },
