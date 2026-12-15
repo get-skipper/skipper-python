@@ -25,9 +25,59 @@ class SheetsWriter:
     def sync(self, discovered_ids: list[str]) -> None:
         logf("syncing %d discovered test IDs", len(discovered_ids))
 
-        result = self._client.fetch_all()
+        # First pass only decides whether there is anything to do.
+        if self._plan(discovered_ids, announce=True)[2:] == ([], []):
+            return
+
+        # Another job (matrix shard, parallel workflow) may have changed the sheet since that
+        # read. Re-read right before writing and recompute row indexes and ids to append from
+        # the fresh data. Only a few ms of race remain: run sync from a single job.
+        result, test_id_idx, rows_to_delete, to_add = self._plan(discovered_ids, announce=False)
         primary = result.primary
         svc: Any = result.service
+
+        if rows_to_delete:
+            requests = [
+                {
+                    "deleteDimension": {
+                        "range": {
+                            "sheetId": primary.sheet_id,
+                            "dimension": "ROWS",
+                            "startIndex": row_idx,
+                            "endIndex": row_idx + 1,
+                        }
+                    }
+                }
+                for row_idx in sorted(rows_to_delete, reverse=True)  # avoid index shifting
+            ]
+            svc.spreadsheets().batchUpdate(
+                spreadsheetId=self._config.spreadsheet_id,
+                body={"requests": requests},
+            ).execute()
+            logf("deleted %d rows from spreadsheet", len(rows_to_delete))
+
+        # Append new rows.
+        if to_add:
+            header_len = len(primary.header)
+            values: list[list[Any]] = []
+            for id_ in to_add:
+                row: list[Any] = [""] * header_len
+                row[test_id_idx] = id_
+                values.append(row)
+            svc.spreadsheets().values().append(
+                spreadsheetId=self._config.spreadsheet_id,
+                range=primary.sheet_name,
+                valueInputOption="RAW",
+                body={"values": values},
+            ).execute()
+            logf("appended %d new test IDs to spreadsheet", len(to_add))
+
+    def _plan(
+        self, discovered_ids: list[str], *, announce: bool
+    ) -> tuple[Any, int, list[int], list[str]]:
+        """Read the sheet; return (fetch result, testId column, rows to delete, ids to append)."""
+        result = self._client.fetch_all()
+        primary = result.primary
 
         test_id_idx = _index_of(primary.header, self._config.test_id_column)
         if test_id_idx < 0:
@@ -53,52 +103,17 @@ class SheetsWriter:
 
         rows_to_delete = _stale_rows(primary.entries, owned_files, owned_bases, discovered_set)
 
-        # Delete in descending order to avoid index shifting.
         allow_deletes = os.environ.get("SKIPPER_SYNC_ALLOW_DELETE", "false").lower() == "true"
         if rows_to_delete and not allow_deletes:
-            warn(
-                f"{len(rows_to_delete)} orphaned row(s) found but not deleted. "
-                "Set SKIPPER_SYNC_ALLOW_DELETE=true to prune them."
-            )
+            if announce:
+                warn(
+                    f"{len(rows_to_delete)} orphaned row(s) found but not deleted. "
+                    "Set SKIPPER_SYNC_ALLOW_DELETE=true to prune them."
+                )
             rows_to_delete = []
 
-        if rows_to_delete:
-            rows_to_delete.sort(reverse=True)
-            requests = [
-                {
-                    "deleteDimension": {
-                        "range": {
-                            "sheetId": primary.sheet_id,
-                            "dimension": "ROWS",
-                            "startIndex": row_idx,
-                            "endIndex": row_idx + 1,
-                        }
-                    }
-                }
-                for row_idx in rows_to_delete
-            ]
-            svc.spreadsheets().batchUpdate(
-                spreadsheetId=self._config.spreadsheet_id,
-                body={"requests": requests},
-            ).execute()
-            logf("deleted %d rows from spreadsheet", len(rows_to_delete))
-
-        # Append new rows.
         to_add = [id_ for id_ in discovered_ids if normalize_test_id(id_) not in existing_map]
-        if to_add:
-            header_len = len(primary.header)
-            values: list[list[Any]] = []
-            for id_ in to_add:
-                row: list[Any] = [""] * header_len
-                row[test_id_idx] = id_
-                values.append(row)
-            svc.spreadsheets().values().append(
-                spreadsheetId=self._config.spreadsheet_id,
-                range=primary.sheet_name,
-                valueInputOption="RAW",
-                body={"values": values},
-            ).execute()
-            logf("appended %d new test IDs to spreadsheet", len(to_add))
+        return result, test_id_idx, rows_to_delete, to_add
 
 
 def _stale_rows(
