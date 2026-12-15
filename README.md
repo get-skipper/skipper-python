@@ -20,7 +20,7 @@ Skipper operates in two modes:
 | Mode | Behaviour |
 |------|-----------|
 | `read-only` (default) | Fetches the spreadsheet at test startup; skips disabled tests. |
-| `sync` | Also reconciles the spreadsheet: adds new test IDs and removes stale ones. |
+| `sync` | Also reconciles the spreadsheet: adds new test IDs and removes stale ones. Run `sync` from a single job: parallel jobs (matrix shards) can still race on the sheet, although Skipper re-reads it right before writing. |
 
 ---
 
