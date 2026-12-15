@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import dataclasses
+import json
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from google.oauth2 import credentials as oauth2_credentials
 from google.oauth2 import service_account
 from googleapiclient.discovery import build  # type: ignore[import-untyped,unused-ignore]
 
@@ -50,12 +53,17 @@ class SheetsClient:
     def scope(self) -> str:
         return _SHEETS_SCOPE if self._writable else _SHEETS_READONLY_SCOPE
 
-    def fetch_all(self) -> FetchAllResult:
-        cred_json = self._config.credentials.resolve()
-        import json as _json
+    def _credentials(self) -> Any:
+        # A pre-issued token (e.g. GitHub OIDC + Workload Identity Federation) replaces the
+        # service-account key; its scope is whatever the token was issued with.
+        token = os.getenv("SKIPPER_ACCESS_TOKEN")
+        if token:
+            return oauth2_credentials.Credentials(token=token)  # type: ignore[no-untyped-call]
+        info = json.loads(self._config.credentials.resolve())
+        return service_account.Credentials.from_service_account_info(info, scopes=[self.scope])  # type: ignore[no-untyped-call]
 
-        info = _json.loads(cred_json)
-        creds = service_account.Credentials.from_service_account_info(info, scopes=[self.scope])  # type: ignore[no-untyped-call]
+    def fetch_all(self) -> FetchAllResult:
+        creds = self._credentials()
         svc = build("sheets", "v4", credentials=creds, cache_discovery=False)
 
         spreadsheet = svc.spreadsheets().get(spreadsheetId=self._config.spreadsheet_id).execute()

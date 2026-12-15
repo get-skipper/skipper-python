@@ -213,6 +213,9 @@ def _config_from_env() -> SkipperConfig | None:
         credentials = FileCredentials(path=creds_file)
     elif creds_b64:
         credentials = Base64Credentials(encoded=creds_b64)
+    elif os.getenv("SKIPPER_ACCESS_TOKEN"):
+        # Keyless auth: the client uses the token and never resolves these credentials.
+        credentials = Base64Credentials(encoded="")
     else:
         return None
 
