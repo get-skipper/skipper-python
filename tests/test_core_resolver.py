@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import time
 from datetime import datetime, timedelta, timezone
@@ -12,7 +13,7 @@ import pytest
 from skipper_core import SkipperConfig, SkipperResolver
 from skipper_core.client import FetchAllResult, SheetFetchResult, TestEntry
 from skipper_core.credentials import FileCredentials
-from skipper_core.resolver import _read_api_cache, _write_api_cache
+from skipper_core.resolver import _cache_key, _read_api_cache, _write_api_cache
 
 
 def _make_config() -> SkipperConfig:
@@ -157,7 +158,7 @@ class TestFailOpen:
 
         future = datetime.now(tz=timezone.utc) + timedelta(days=7)
         warm_cache: dict[str, datetime | None] = {"tests/test_foo.py > test_disabled": future}
-        _write_api_cache(cache_path, warm_cache)
+        _write_api_cache(cache_path, warm_cache, _cache_key(_make_config()))
 
         resolver = SkipperResolver(_make_config())
         with patch.object(resolver._client, "fetch_all", side_effect=RuntimeError("API down")):
@@ -173,7 +174,7 @@ class TestFailOpen:
 
         future = datetime.now(tz=timezone.utc) + timedelta(days=7)
         warm_cache: dict[str, datetime | None] = {"tests/test_foo.py > test_disabled": future}
-        _write_api_cache(cache_path, warm_cache)
+        _write_api_cache(cache_path, warm_cache, _cache_key(_make_config()))
 
         # Expire the cache by backdating the timestamp.
         raw = json.loads(Path(cache_path).read_text())
@@ -200,9 +201,29 @@ class TestFailOpen:
             resolver.initialize()
 
         assert Path(cache_path).exists()
-        cached = _read_api_cache(cache_path, ttl=300)
+        cached = _read_api_cache(cache_path, ttl=300, key=_cache_key(_make_config()))
         assert cached is not None
         assert "tests/a.py > test_x" in cached["entries"]
+
+
+class TestCacheKey:
+    def test_cache_for_another_sheet_is_a_miss(self, tmp_path: Path) -> None:
+        path = str(tmp_path / "c.json")
+        future = datetime.now(tz=timezone.utc) + timedelta(days=1)
+        cfg = _make_config()
+        _write_api_cache(path, {"a.py > t": future}, _cache_key(cfg))
+        assert _read_api_cache(path, 300, _cache_key(cfg)) is not None
+        for other in (
+            dataclasses.replace(cfg, sheet_name="B"),
+            dataclasses.replace(cfg, spreadsheet_id="other"),
+            dataclasses.replace(cfg, reference_sheets=("shared",)),
+        ):
+            assert _read_api_cache(path, 300, _cache_key(other)) is None
+
+    def test_old_cache_without_key_is_a_miss(self, tmp_path: Path) -> None:
+        path = tmp_path / "c.json"
+        path.write_text(json.dumps({"ts": time.time(), "entries": {"a.py > t": None}}))
+        assert _read_api_cache(str(path), 300, _cache_key(_make_config())) is None
 
 
 class TestGetAllEntries:
