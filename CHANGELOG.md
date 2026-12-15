@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] – 2026-12-15
+
+### Fixed
+
+- **A malformed `disabledUntil` no longer disables quarantine for the whole suite**:
+  the bad row is kept as enabled and an always-printed warning names the row and
+  sheet; valid rows still apply (#5).
+- **Disk cache is keyed by spreadsheet, sheet and reference sheets**: a cache for
+  another configuration, or an old file without a key, is ignored (#6).
+- **Sync re-reads the sheet right before writing** and recomputes the ids to
+  append and the row indexes to delete, so a concurrent change no longer
+  duplicates or deletes the wrong row (#9). Run sync from a single job.
+
 ## [1.2.1] – 2026-11-11
 
 ### Fixed
