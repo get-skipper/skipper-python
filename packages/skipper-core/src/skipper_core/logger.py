@@ -28,3 +28,8 @@ def warn(msg: str) -> None:
     if _is_debug_enabled():
         _logger.setLevel(logging.DEBUG)
         _logger.warning("WARN: %s", msg)
+
+
+def alert(msg: str) -> None:
+    """Always printed (not gated by SKIPPER_DEBUG): for events that change which tests run."""
+    _logger.warning("WARN: %s", msg)

@@ -91,3 +91,34 @@ class TestMergeEntries:
         incoming = [TestEntry(test_id="tests/b.py > test_b", disabled_until=None)]
         result = _merge_entries(existing, incoming)
         assert len(result) == 2
+
+
+class TestFetchSheetMalformedDate:
+    def test_bad_row_is_kept_enabled_with_warning_and_valid_rows_apply(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from unittest.mock import MagicMock
+
+        from skipper_core import SkipperConfig
+        from skipper_core.client import SheetsClient
+        from skipper_core.credentials import FileCredentials
+
+        alerts: list[str] = []
+        monkeypatch.setattr("skipper_core.client.alert", alerts.append)
+        svc = MagicMock()
+        svc.spreadsheets().values().get().execute.return_value = {
+            "values": [
+                ["testId", "disabledUntil"],
+                ["a.py > bad", "not-a-date"],
+                ["a.py > good", "2999-01-01"],
+            ]
+        }
+        config = SkipperConfig(
+            spreadsheet_id="id", credentials=FileCredentials(path="./service-account.json")
+        )
+        res = SheetsClient(config)._fetch_sheet(svc, "Sheet1", {"sheets": []})
+        by_id = {e.test_id: e.disabled_until for e in res.entries}
+        assert by_id["a.py > bad"] is None
+        assert by_id["a.py > good"] is not None
+        assert len(alerts) == 1
+        assert "row 2" in alerts[0] and "Sheet1" in alerts[0] and "YYYY-MM-DD" in alerts[0]

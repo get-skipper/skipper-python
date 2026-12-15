@@ -9,7 +9,7 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build  # type: ignore[import-untyped,unused-ignore]
 
 from .config import SkipperConfig
-from .logger import logf, warn
+from .logger import alert, logf, warn
 from .testid import normalize_test_id
 
 _SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
@@ -115,7 +115,13 @@ class SheetsClient:
                 raw = str(row[disabled_until_idx]).strip()
                 if raw:
                     row_num = i + 2  # +1 for header, +1 for 1-based
-                    disabled_until = _parse_date(raw, row_num)
+                    try:
+                        disabled_until = _parse_date(raw, row_num)
+                    except ValueError as exc:
+                        # Keep the row (enabled) so sync does not re-add it; never poison the load.
+                        alert(
+                            f"sheet {sheet_name!r}: {exc} The test {test_id!r} is not quarantined."
+                        )
 
             notes = ""
             if notes_idx >= 0 and notes_idx < len(row):
