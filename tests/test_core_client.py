@@ -5,7 +5,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 import pytest
-from skipper_core.client import TestEntry, _merge_entries, _more_restrictive, _parse_date
+from skipper_core.client import (
+    SheetsClient,
+    TestEntry,
+    _merge_entries,
+    _more_restrictive,
+    _parse_date,
+)
 
 
 class TestParseDate:
@@ -122,3 +128,15 @@ class TestFetchSheetMalformedDate:
         assert by_id["a.py > good"] is not None
         assert len(alerts) == 1
         assert "row 2" in alerts[0] and "Sheet1" in alerts[0] and "YYYY-MM-DD" in alerts[0]
+
+
+class TestScope:
+    def test_readonly_scope_unless_sync(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("SKIPPER_MODE", raising=False)
+        assert SheetsClient(None).scope.endswith("/spreadsheets.readonly")  # type: ignore[arg-type]
+        monkeypatch.setenv("SKIPPER_MODE", "sync")
+        assert SheetsClient(None).scope.endswith("/spreadsheets")  # type: ignore[arg-type]
+
+    def test_explicit_writable_overrides_mode(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("SKIPPER_MODE", raising=False)
+        assert SheetsClient(None, writable=True).scope.endswith("/spreadsheets")  # type: ignore[arg-type]

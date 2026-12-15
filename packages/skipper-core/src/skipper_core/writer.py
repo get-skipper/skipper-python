@@ -20,7 +20,7 @@ class SheetsWriter:
 
     def __init__(self, config: SkipperConfig) -> None:
         self._config = config
-        self._client = SheetsClient(config)
+        self._client = SheetsClient(config, writable=True)
 
     def sync(self, discovered_ids: list[str]) -> None:
         logf("syncing %d discovered test IDs", len(discovered_ids))

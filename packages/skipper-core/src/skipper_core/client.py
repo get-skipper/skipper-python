@@ -10,9 +10,11 @@ from googleapiclient.discovery import build  # type: ignore[import-untyped,unuse
 
 from .config import SkipperConfig
 from .logger import alert, logf, warn
+from .mode import SkipperMode, mode_from_env
 from .testid import normalize_test_id
 
 _SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
+_SHEETS_READONLY_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
 
 
 @dataclasses.dataclass
@@ -39,15 +41,21 @@ class FetchAllResult:
 
 
 class SheetsClient:
-    def __init__(self, config: SkipperConfig) -> None:
+    def __init__(self, config: SkipperConfig, writable: bool | None = None) -> None:
+        """``writable=None`` follows SKIPPER_MODE: write scope only in sync mode."""
         self._config = config
+        self._writable = mode_from_env() is SkipperMode.SYNC if writable is None else writable
+
+    @property
+    def scope(self) -> str:
+        return _SHEETS_SCOPE if self._writable else _SHEETS_READONLY_SCOPE
 
     def fetch_all(self) -> FetchAllResult:
         cred_json = self._config.credentials.resolve()
         import json as _json
 
         info = _json.loads(cred_json)
-        creds = service_account.Credentials.from_service_account_info(info, scopes=[_SHEETS_SCOPE])  # type: ignore[no-untyped-call]
+        creds = service_account.Credentials.from_service_account_info(info, scopes=[self.scope])  # type: ignore[no-untyped-call]
         svc = build("sheets", "v4", credentials=creds, cache_discovery=False)
 
         spreadsheet = svc.spreadsheets().get(spreadsheetId=self._config.spreadsheet_id).execute()
