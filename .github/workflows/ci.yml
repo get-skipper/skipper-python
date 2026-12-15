@@ -9,6 +9,9 @@ jobs:
   test:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation (no stored key)
     strategy:
       fail-fast: false
       matrix:
@@ -28,10 +31,21 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-packages
 
+      # Fork and Dependabot PRs get no OIDC token: the spreadsheet gating then fails open.
+      - name: Authenticate to Google Cloud (read-only token)
+        id: auth
+        if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/359008992032/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: skipper-bot@skipper-490217.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/spreadsheets.readonly
+
       - name: Run tests
         run: uv run pytest tests/ -p no:skipper -x --tb=short
         env:
-          GOOGLE_CREDS_B64: ${{ secrets.GOOGLE_CREDS_B64 }}
+          SKIPPER_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           SKIPPER_SPREADSHEET_ID: ${{ secrets.SKIPPER_SPREADSHEET_ID }}
           SKIPPER_SHEET_NAME: skipper-python
 
