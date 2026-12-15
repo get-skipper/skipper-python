@@ -52,9 +52,9 @@ class SkipperResolver:
                 nid = normalize_test_id(entry.test_id)
                 self._cache[nid] = entry.disabled_until
             logf("loaded %d test entries from spreadsheet", len(self._cache))
-            _write_api_cache(api_cache_file, self._cache)
+            _write_api_cache(api_cache_file, self._cache, _cache_key(self._config))
         except Exception as exc:
-            cached = _read_api_cache(api_cache_file, cache_ttl)
+            cached = _read_api_cache(api_cache_file, cache_ttl, _cache_key(self._config))
             if cached is not None:
                 age = time.time() - cached["ts"]
                 warn(f"API failed ({exc}), using cache ({age:.0f}s old)")
@@ -120,26 +120,34 @@ class SkipperResolver:
 # ── Persistent API cache helpers ──────────────────────────────────────────────
 
 
-def _write_api_cache(path: str, cache: dict[str, datetime | None]) -> None:
+def _cache_key(config: SkipperConfig) -> str:
+    """Identifies the configuration a cache file belongs to."""
+    return json.dumps([config.spreadsheet_id, config.sheet_name, list(config.reference_sheets)])
+
+
+def _write_api_cache(path: str, cache: dict[str, datetime | None], key: str) -> None:
     """Persist the resolver cache to disk for use as an API-failure fallback."""
     try:
         serialized: dict[str, str | None] = {
             k: v.isoformat() if v is not None else None for k, v in cache.items()
         }
-        payload = json.dumps({"ts": time.time(), "entries": serialized})
+        payload = json.dumps({"key": key, "ts": time.time(), "entries": serialized})
         Path(path).write_text(payload, encoding="utf-8")
     except Exception as exc:
         warn(f"could not write API cache to {path!r}: {exc}")
 
 
-def _read_api_cache(path: str, ttl: int) -> dict[str, Any] | None:
+def _read_api_cache(path: str, ttl: int, key: str) -> dict[str, Any] | None:
     """Read the persistent API cache if it exists and is within TTL.
 
     Returns a dict with keys ``ts`` (float) and ``entries``
-    (dict[str, datetime | None]), or None if the cache is absent/expired/corrupt.
+    (dict[str, datetime | None]), or None if the cache is absent/expired/corrupt,
+    or was written for another configuration (or by a version without a key).
     """
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        if raw.get("key") != key:
+            return None
         age = time.time() - float(raw["ts"])
         if age > ttl:
             return None
