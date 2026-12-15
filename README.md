@@ -143,6 +143,7 @@ class LoginTests(SkipperSyncTest):
 | `SKIPPER_SPREADSHEET_ID` | Spreadsheet ID (alternative to code config) |
 | `SKIPPER_CREDENTIALS_FILE` | Path to service account JSON |
 | `GOOGLE_CREDS_B64` | Base64-encoded service account JSON |
+| `SKIPPER_ACCESS_TOKEN` | Pre-issued OAuth access token (e.g. from Workload Identity Federation); replaces the service account key when set |
 | `SKIPPER_SHEET_NAME` | Sheet tab name |
 | `SKIPPER_DEBUG` | Any value enables debug logging |
 
@@ -167,6 +168,32 @@ class LoginTests(SkipperSyncTest):
     SKIPPER_SPREADSHEET_ID: ${{ secrets.SKIPPER_SPREADSHEET_ID }}
     GOOGLE_CREDS_B64: ${{ secrets.GOOGLE_CREDS_B64 }}
     SKIPPER_SHEET_NAME: skipper-python
+```
+
+### Keyless CI (Workload Identity Federation)
+
+A service-account key is a long-lived credential. In GitHub Actions you can avoid storing one: set up
+[Workload Identity Federation](https://github.com/google-github-actions/auth#preferred-direct-workload-identity-federation),
+let the service account be impersonated, and pass a short-lived token via `SKIPPER_ACCESS_TOKEN`
+(it replaces the key when set; no `credentials` needed with the pytest plugin).
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+steps:
+  - id: auth
+    uses: google-github-actions/auth@v2
+    with:
+      workload_identity_provider: projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+      service_account: <name>@<project>.iam.gserviceaccount.com
+      token_format: access_token
+      # .../auth/spreadsheets.readonly is enough for read-only runs
+      access_token_scopes: https://www.googleapis.com/auth/spreadsheets
+  - run: pytest
+    env:
+      SKIPPER_SPREADSHEET_ID: ${{ secrets.SKIPPER_SPREADSHEET_ID }}
+      SKIPPER_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
 ```
 
 ---

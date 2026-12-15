@@ -140,3 +140,10 @@ class TestScope:
     def test_explicit_writable_overrides_mode(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("SKIPPER_MODE", raising=False)
         assert SheetsClient(None, writable=True).scope.endswith("/spreadsheets")  # type: ignore[arg-type]
+
+
+class TestAccessToken:
+    def test_token_replaces_service_account_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("SKIPPER_ACCESS_TOKEN", "tok")
+        client = SheetsClient(None)  # type: ignore[arg-type]  # config is never touched
+        assert client._credentials().token == "tok"
