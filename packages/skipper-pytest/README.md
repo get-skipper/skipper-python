@@ -18,11 +18,13 @@ Add to `tests/conftest.py`:
 from skipper_pytest import configure_skipper
 from skipper_core import SkipperConfig, FileCredentials
 
-configure_skipper(SkipperConfig(
-    spreadsheet_id="YOUR_SPREADSHEET_ID",
-    credentials=FileCredentials("./service-account-skipper-bot.json"),
-    sheet_name="skipper-python",
-))
+configure_skipper(
+    SkipperConfig(
+        spreadsheet_id="YOUR_SPREADSHEET_ID",
+        credentials=FileCredentials("./service-account-skipper-bot.json"),
+        sheet_name="skipper-python",
+    )
+)
 ```
 
 Or configure entirely via environment variables:
