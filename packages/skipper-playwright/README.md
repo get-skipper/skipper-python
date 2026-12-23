@@ -18,6 +18,7 @@ from skipper_playwright import SkipperSyncTest
 from skipper_core import SkipperConfig, FileCredentials
 from playwright.sync_api import Page
 
+
 class LoginTests(SkipperSyncTest):
     skipper_config = SkipperConfig(
         spreadsheet_id="YOUR_SPREADSHEET_ID",

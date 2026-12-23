@@ -65,11 +65,13 @@ pip install skipper-playwright   # for Playwright
 from skipper_pytest import configure_skipper
 from skipper_core import SkipperConfig, FileCredentials
 
-configure_skipper(SkipperConfig(
-    spreadsheet_id="YOUR_SPREADSHEET_ID",
-    credentials=FileCredentials("./service-account-skipper-bot.json"),
-    sheet_name="skipper-python",
-))
+configure_skipper(
+    SkipperConfig(
+        spreadsheet_id="YOUR_SPREADSHEET_ID",
+        credentials=FileCredentials("./service-account-skipper-bot.json"),
+        sheet_name="skipper-python",
+    )
+)
 ```
 
 Or via environment variables (no `conftest.py` changes needed):
@@ -89,6 +91,7 @@ pytest
 from skipper_unittest import SkipperTestCase
 from skipper_core import SkipperConfig, FileCredentials
 
+
 class AuthTests(SkipperTestCase):
     skipper_config = SkipperConfig(
         spreadsheet_id="YOUR_SPREADSHEET_ID",
@@ -96,8 +99,7 @@ class AuthTests(SkipperTestCase):
         sheet_name="skipper-python",
     )
 
-    def test_login(self):
-        ...  # auto-skipped when disabled in the spreadsheet
+    def test_login(self): ...  # auto-skipped when disabled in the spreadsheet
 ```
 
 ---
@@ -109,6 +111,7 @@ from skipper_playwright import SkipperSyncTest
 from skipper_core import SkipperConfig, FileCredentials
 from playwright.sync_api import Page
 
+
 class LoginTests(SkipperSyncTest):
     skipper_config = SkipperConfig(
         spreadsheet_id="YOUR_SPREADSHEET_ID",
@@ -116,8 +119,7 @@ class LoginTests(SkipperSyncTest):
         sheet_name="skipper-python",
     )
 
-    def test_login(self, page: Page):
-        ...
+    def test_login(self, page: Page): ...
 ```
 
 ---

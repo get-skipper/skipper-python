@@ -14,6 +14,7 @@ pip install skipper-unittest
 from skipper_unittest import SkipperTestCase
 from skipper_core import SkipperConfig, FileCredentials
 
+
 class AuthTests(SkipperTestCase):
     skipper_config = SkipperConfig(
         spreadsheet_id="YOUR_SPREADSHEET_ID",
@@ -21,8 +22,7 @@ class AuthTests(SkipperTestCase):
         sheet_name="skipper-python",
     )
 
-    def test_login(self):
-        ...  # auto-skipped when disabled in the spreadsheet
+    def test_login(self): ...  # auto-skipped when disabled in the spreadsheet
 ```
 
 ## Test ID Format
