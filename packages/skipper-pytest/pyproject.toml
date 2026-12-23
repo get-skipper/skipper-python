@@ -20,7 +20,7 @@ classifiers = [
 ]
 dependencies = [
     "skipper-core>=1.2.0",
-    "pytest>=7.0",
+    "pytest>=9.2.0",
 ]
 
 [project.entry-points."pytest11"]

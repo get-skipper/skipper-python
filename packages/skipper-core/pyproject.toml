@@ -22,7 +22,7 @@ classifiers = [
     "Topic :: Software Development :: Testing",
 ]
 dependencies = [
-    "google-api-python-client>=2.100",
+    "google-api-python-client>=2.204.1",
     "google-auth>=2.20",
 ]
 
