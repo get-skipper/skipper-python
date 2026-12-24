@@ -14,6 +14,7 @@ from googleapiclient.discovery import build  # type: ignore[import-untyped,unuse
 from .config import SkipperConfig
 from .logger import alert, logf, warn
 from .mode import SkipperMode, mode_from_env
+from .retry import execute_read
 from .testid import normalize_test_id
 
 _SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
@@ -66,7 +67,9 @@ class SheetsClient:
         creds = self._credentials()
         svc = build("sheets", "v4", credentials=creds, cache_discovery=False)
 
-        spreadsheet = svc.spreadsheets().get(spreadsheetId=self._config.spreadsheet_id).execute()
+        spreadsheet = execute_read(
+            svc.spreadsheets().get(spreadsheetId=self._config.spreadsheet_id)
+        )
 
         primary_name = self._config.sheet_name
         if not primary_name:
@@ -92,11 +95,10 @@ class SheetsClient:
         sheet_name: str,
         spreadsheet: dict[str, Any],
     ) -> SheetFetchResult:
-        resp = (
+        resp = execute_read(
             svc.spreadsheets()
             .values()
             .get(spreadsheetId=self._config.spreadsheet_id, range=sheet_name)
-            .execute()
         )
         values: list[list[Any]] = resp.get("values", [])
 
