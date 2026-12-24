@@ -27,6 +27,9 @@ class TestEntry:
     disabled_until: datetime | None  # None = no date → test is enabled
     notes: str = ""
     row: int = 0  # 0-based sheet row index (header is row 0)
+    owner: str = ""
+    issue: str = ""
+    reason: str = ""
 
 
 @dataclasses.dataclass
@@ -114,6 +117,12 @@ class SheetsClient:
         test_id_idx = _index_of(header, self._config.test_id_column)
         disabled_until_idx = _index_of(header, self._config.disabled_until_column)
         notes_idx = _index_of(header, "notes")
+        names = [name.strip() for name in header]
+        optional = {
+            "owner": _index_of(names, self._config.owner_column),
+            "issue": _index_of(names, self._config.issue_column),
+            "reason": _index_of(names, self._config.reason_column),
+        }
 
         if test_id_idx < 0:
             raise ValueError(
@@ -145,8 +154,18 @@ class SheetsClient:
             if notes_idx >= 0 and notes_idx < len(row):
                 notes = str(row[notes_idx])
 
+            extra = {
+                field: str(row[idx]).strip() if 0 <= idx < len(row) else ""
+                for field, idx in optional.items()
+            }
             entries.append(
-                TestEntry(test_id=test_id, disabled_until=disabled_until, notes=notes, row=i + 1)
+                TestEntry(
+                    test_id=test_id,
+                    disabled_until=disabled_until,
+                    notes=notes,
+                    row=i + 1,
+                    **extra,
+                )
             )
 
         logf("fetched %d entries from sheet %r", len(entries), sheet_name)
@@ -170,8 +189,13 @@ def _merge_entries(existing: list[TestEntry], incoming: list[TestEntry]) -> list
         if nid in idx:
             current = result[idx[nid]].disabled_until
             if _more_restrictive(e.disabled_until, current):
+                # The description follows the date that wins.
                 result[idx[nid]] = dataclasses.replace(
-                    result[idx[nid]], disabled_until=e.disabled_until
+                    result[idx[nid]],
+                    disabled_until=e.disabled_until,
+                    owner=e.owner,
+                    issue=e.issue,
+                    reason=e.reason,
                 )
         else:
             idx[nid] = len(result)
