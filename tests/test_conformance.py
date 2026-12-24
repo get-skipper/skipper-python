@@ -94,7 +94,7 @@ def test_dates(fake: FakeSheets, case: dict[str, Any]) -> None:
 def test_merge(fake: FakeSheets, case: dict[str, Any]) -> None:
     fake.tabs = {"primary": _rows(case["primary"])}
     references = [f"ref{i}" for i in range(len(case["references"]))]
-    for name, rows in zip(references, case["references"]):
+    for name, rows in zip(references, case["references"], strict=True):
         fake.tabs[name] = _rows(rows)
     entries = SheetsClient(_config(reference_sheets=references)).fetch_all().entries
     got = {normalize_test_id(e.test_id): _iso(e.disabled_until) for e in entries}
