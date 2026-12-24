@@ -22,7 +22,8 @@ typecheck:
 		packages/skipper-core/src \
 		packages/skipper-pytest/src \
 		packages/skipper-unittest/src \
-		packages/skipper-playwright/src
+		packages/skipper-playwright/src \
+		packages/skipper-maestro/src
 
 build:
 	uv build --all-packages

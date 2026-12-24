@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`skipper-maestro`**: runs Maestro flows, skipping the ones disabled in the spreadsheet.
+
 ## [1.3.1] – 2026-12-23
 
 ### Security
