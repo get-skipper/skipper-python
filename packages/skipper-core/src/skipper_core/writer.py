@@ -99,7 +99,10 @@ class SheetsWriter:
                 base_sep = file.rfind("/")
                 owned_bases.add(file[base_sep + 1 :] if base_sep >= 0 else file)
 
-        existing_map = {normalize_test_id(e.test_id): e.test_id for e in primary.entries}
+        # result.entries includes the reference sheets: an id listed there is not appended.
+        existing_map = {
+            normalize_test_id(e.test_id): e.test_id for e in [*primary.entries, *result.entries]
+        }
 
         rows_to_delete = _stale_rows(primary.entries, owned_files, owned_bases, discovered_set)
 
