@@ -2,7 +2,7 @@
 
 A Python test-gating library that dynamically enables and disables tests via a Google Spreadsheet — without modifying test code.
 
-Supported frameworks: **pytest**, **unittest**, **Playwright**.
+Supported frameworks: **pytest**, **unittest**, **Playwright**, **Maestro** (see [skipper-maestro](packages/skipper-maestro/README.md)).
 
 ---
 
@@ -42,6 +42,7 @@ Skipper operates in two modes:
 pip install skipper-pytest       # for pytest
 pip install skipper-unittest     # for unittest
 pip install skipper-playwright   # for Playwright
+pip install skipper-maestro      # for Maestro flows
 ```
 
 ---
