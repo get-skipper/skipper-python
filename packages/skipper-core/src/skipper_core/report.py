@@ -8,6 +8,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from .policy import days_from_env, get_load_info
+
 
 def build_report(
     all_entries: dict[str, datetime | None],
@@ -28,7 +30,28 @@ def build_report(
     expiring_this_week = [k for k, v in active_disabled.items() if v <= week_later]
     quarantine_days = sum(max(0, (v - now).days) for v in active_disabled.values())
 
+    info = get_load_info()
+    stale_days = days_from_env("SKIPPER_STALE_DAYS")
+    tests = [
+        {
+            "test_id": k,
+            "disabled_until": (v - timedelta(days=1)).date().isoformat(),
+            **(info.details.get(k, {}) if info else {}),
+        }
+        for k, v in active_disabled.items()
+    ]
+    # Days since the test was enabled again, 0 on the first day.
+    ages = {
+        k: (now.date() - v.date()).days
+        for k, v in all_entries.items()
+        if v is not None and v <= now
+    }
+
     return {
+        "source": info.source if info else None,
+        "tests": tests,
+        "expired_today": sorted(k for k, age in ages.items() if age == 0),
+        "stale": sorted(k for k, age in ages.items() if stale_days and age > stale_days),
         "generated_at": now.isoformat(),
         "currently_suppressed": len(active_disabled),
         "suppressed_this_run": sorted(suppressed_this_run),
@@ -50,6 +73,20 @@ def build_markdown_summary(report: dict[str, Any]) -> str:
         f"| Quarantine-days debt | {report['quarantine_days_debt']} |",
         "",
     ]
+    if report.get("source"):
+        warning = "" if report["source"] == "api" else "⚠️ "
+        lines += [f"{warning}Skip list source: `{report['source']}`", ""]
+    described = [t for t in report.get("tests", []) if t.keys() & {"owner", "issue", "reason"}]
+    if described:
+        lines += ["### Quarantined", ""]
+        for t in described:
+            extra = " · ".join(t[k] for k in ("owner", "reason", "issue") if k in t)
+            lines.append(f"- `{t['test_id']}` until {t['disabled_until']} · {extra}")
+        lines.append("")
+    if report.get("stale"):
+        lines += ["### Stale", ""]
+        lines += [f"- `{tid}`" for tid in report["stale"]]
+        lines.append("")
     if report["suppressed_this_run"]:
         lines += ["### Suppressed this run", ""]
         for tid in report["suppressed_this_run"]:

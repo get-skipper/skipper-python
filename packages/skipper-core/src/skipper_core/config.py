@@ -16,3 +16,7 @@ class SkipperConfig:
     # Column header names in the spreadsheet (camelCase matches all other ports).
     test_id_column: str = "testId"
     disabled_until_column: str = "disabledUntil"
+    # Optional columns, shown in the quarantine report.
+    owner_column: str = "owner"
+    issue_column: str = "issue"
+    reason_column: str = "reason"

@@ -10,6 +10,7 @@ from typing import Any
 from .client import SheetsClient
 from .config import SkipperConfig
 from .logger import log, logf, warn
+from .policy import LoadInfo, check_max_quarantine, set_load_info
 from .testid import normalize_test_id
 
 _DEFAULT_API_CACHE_FILE = ".skipper-cache.json"
@@ -46,24 +47,34 @@ class SkipperResolver:
         cache_ttl = int(os.environ.get("SKIPPER_CACHE_TTL", str(_DEFAULT_CACHE_TTL)))
         fail_open = os.environ.get("SKIPPER_FAIL_OPEN", "true").lower() != "false"
 
+        details: dict[str, dict[str, str]] = {}
+        source = "api"
         try:
             result = self._client.fetch_all()
             for entry in result.entries:
                 nid = normalize_test_id(entry.test_id)
                 self._cache[nid] = entry.disabled_until
+                extra = {"owner": entry.owner, "issue": entry.issue, "reason": entry.reason}
+                if any(extra.values()):
+                    details[nid] = {k: v for k, v in extra.items() if v}
             logf("loaded %d test entries from spreadsheet", len(self._cache))
-            _write_api_cache(api_cache_file, self._cache, _cache_key(self._config))
+            _write_api_cache(api_cache_file, self._cache, _cache_key(self._config), details)
         except Exception as exc:
             cached = _read_api_cache(api_cache_file, cache_ttl, _cache_key(self._config))
             if cached is not None:
                 age = time.time() - cached["ts"]
                 warn(f"API failed ({exc}), using cache ({age:.0f}s old)")
                 self._cache = cached["entries"]
-                return
-            if fail_open:
+                details = cached["details"]
+                source = "cache"
+            elif fail_open:
                 warn(f"API failed ({exc}), no valid cache — running all tests (fail-open)")
-                return
-            raise
+                source = "fail-open"
+            else:
+                raise
+        # Outside the try: a policy failure must not turn into a cache or fail-open fallback.
+        check_max_quarantine(self._cache)
+        set_load_info(LoadInfo(source, details))
 
     def is_test_enabled(self, test_id: str) -> bool:
         """Return True if the test should run.
@@ -125,13 +136,20 @@ def _cache_key(config: SkipperConfig) -> str:
     return json.dumps([config.spreadsheet_id, config.sheet_name, list(config.reference_sheets)])
 
 
-def _write_api_cache(path: str, cache: dict[str, datetime | None], key: str) -> None:
+def _write_api_cache(
+    path: str,
+    cache: dict[str, datetime | None],
+    key: str,
+    details: dict[str, dict[str, str]] | None = None,
+) -> None:
     """Persist the resolver cache to disk for use as an API-failure fallback."""
     try:
         serialized: dict[str, str | None] = {
             k: v.isoformat() if v is not None else None for k, v in cache.items()
         }
-        payload = json.dumps({"key": key, "ts": time.time(), "entries": serialized})
+        payload = json.dumps(
+            {"key": key, "ts": time.time(), "entries": serialized, "details": details or {}}
+        )
         Path(path).write_text(payload, encoding="utf-8")
     except Exception as exc:
         warn(f"could not write API cache to {path!r}: {exc}")
@@ -154,6 +172,6 @@ def _read_api_cache(path: str, ttl: int, key: str) -> dict[str, Any] | None:
         entries: dict[str, datetime | None] = {}
         for k, v in raw["entries"].items():
             entries[k] = datetime.fromisoformat(v) if v is not None else None
-        return {"ts": raw["ts"], "entries": entries}
+        return {"ts": raw["ts"], "entries": entries, "details": raw.get("details", {})}
     except Exception:
         return None
