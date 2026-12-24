@@ -23,6 +23,14 @@ def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-unt
     _flow(ws / "b.yaml", "B", "slow")
     (ws / "config.yaml").write_text("executionOrder:\n  flowsOrder: [B, A]\n")
     monkeypatch.chdir(tmp_path)
+    # CI's sync job sets these: the CLI must not reach the real sheet or job summary.
+    for name in (
+        "SKIPPER_MODE",
+        "SKIPPER_CREDENTIALS_FILE",
+        "GOOGLE_CREDS_B64",
+        "GITHUB_STEP_SUMMARY",
+    ):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("SKIPPER_SPREADSHEET_ID", "id")
     monkeypatch.setenv("SKIPPER_ACCESS_TOKEN", "t")
 
